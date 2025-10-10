@@ -1,8 +1,10 @@
 import asyncio
 import requests
+from pydantic import AnyUrl
 from mcp import ClientSession, types
 from mcp.client.streamable_http import streamablehttp_client
 from contextlib import AsyncExitStack
+import json
 
 # url = "http://127.0.0.1:8000/mcp/"
 
@@ -60,21 +62,50 @@ class MCPClient:
     async def call_tool(self, tool_name, *args, **kwargs):
         return await self._sess.call_tool(tool_name, *args, **kwargs)
     
-    async def resources(self):
-        return await self._sess.resources()
+    async def list_resources(self) -> list[types.Resource]:
+        assert self._sess, "Session not available."
+        result : types.ListResourcesResult = await self._sess.list_resources()
+        return result.resources
+    
+    async def read_resources(self, uri:str)-> types.ReadResourceResult:
+        assert self._sess, "Session not available."
+        _url = AnyUrl(uri)
+        result = await self._sess.read_resource(_url)
+        resource = result.contents[0]
+        if isinstance(resource, types.TextResourceContents):
+            if resource.mimeType == "application/json":     # This mimeType is coming from ReadResourceResult class. 
+                try:
+                    return json.loads(resource.text)
+                except json.JSONDecodeError as e:
+                    print(f"Error decoding JSON: {e}")
+        return resource
 
 async def main():
     async with MCPClient("http://127.0.0.1:8000/mcp/") as client:
         tools = await client.list_tools()
-        # print(tools, " tools")
+        print(tools, " tools")
         for tool in tools:
             print(tool)
 
 async def add_tool_call():
     async with MCPClient("http://127.0.0.1:8000/mcp/") as client:
         result = await client.call_tool("add_nums", {"num1": 5, "num2": 10})
-        # print(tools, " tools")
         print(result)
 
-asyncio.run(main())
+async def list_resource():
+    async with MCPClient("http://127.0.0.1:8000/mcp/") as client:
+        list = await client.list_resources()
+        for resource in list:
+            print(f"List of resources are \n{resource}")
+
+async def check_resources():
+    async with MCPClient("http://127.0.0.1:8000/mcp/") as client:
+        resources = await client.read_resources("docs://documents")
+        # print(resources, " tools")
+        for resource in resources:
+            print("READ RESOURCES", resource)
+
+# asyncio.run(main())
 # asyncio.run(add_tool_call())
+# asyncio.run(check_resources())
+asyncio.run(list_resource())
