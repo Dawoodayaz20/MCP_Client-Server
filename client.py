@@ -1,6 +1,6 @@
 import asyncio
 import requests
-from mcp import ClientSession
+from mcp import ClientSession, types
 from mcp.client.streamable_http import streamablehttp_client
 from contextlib import AsyncExitStack
 
@@ -26,8 +26,8 @@ from contextlib import AsyncExitStack
 class MCPClient:
     def __init__(self, url):
         self.url = url
-        self.stack = AsyncExitStack()
-        self._sess = None
+        self.stack = AsyncExitStack() 
+        self._sess = None   #This will keep track of the session that we will create with the server 
 
     async def list_tools(self):
         async with self.session as session:
@@ -54,14 +54,14 @@ class MCPClient:
     async def __aexit__(self, *args):
        await self.stack.aclose()
     
-    async def list_tools(self):
+    async def list_tools(self) -> list[types.Tool]:
         return (await self._sess.list_tools()).tools
     
     async def call_tool(self, tool_name, *args, **kwargs):
         return await self._sess.call_tool(tool_name, *args, **kwargs)
     
-    # async def resources(self):
-    #     return await self._sess.resources()
+    async def resources(self):
+        return await self._sess.resources()
 
 async def main():
     async with MCPClient("http://127.0.0.1:8000/mcp/") as client:
@@ -76,4 +76,5 @@ async def add_tool_call():
         # print(tools, " tools")
         print(result)
 
-asyncio.run(add_tool_call())
+asyncio.run(main())
+# asyncio.run(add_tool_call())
